@@ -1,0 +1,76 @@
+name: Bug or crash
+description: Something doesn't work, or the game crashed with the mod in.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The most useful part is `vi_platefix.log`: it sits next to `vi_platefix.asi` and says what the mod did.
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version
+      description: The release you installed, or the version in the most recent `vi_platefix ... loaded from ...` line of `vi_platefix.log`.
+      placeholder: "v0.2.0-rc.1"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime (layer) and its version
+      description: What runs the game on your PC.
+    validations:
+      required: true
+  - type: dropdown
+    id: loader
+    attributes:
+      label: How the mod is loaded
+      options:
+        - "The runtime's own mods folder"
+        - "VISE (its plugins folder)"
+        - "ViceASI"
+        - "Something else (say what below)"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Which car, if it's about one.
+      placeholder: "Took my Elegy out of the garage, it still had BOB RU."
+    validations:
+      required: true
+  - type: dropdown
+    id: crashed
+    attributes:
+      label: Did the game crash?
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: vi_platefix.log
+      description: |
+        Drag the file into this box. Each `loaded from ...` line (one per game start) shows the folder the mod is in; replace anything you'd rather keep private (such as your Windows user name) in all of them before attaching it.
+        No `vi_platefix.log` at all? Write that here instead: the mod may not have loaded, or it may not have been able to write to its folder.
+    validations:
+      required: true
+  - type: textarea
+    id: crash-log
+    attributes:
+      label: The runtime's crash log (if the game crashed)
+      description: Whatever log your runtime writes when the game crashes.
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 24H2"
+  - type: textarea
+    id: other-mods
+    attributes:
+      label: Other mods
+      description: Other .asi or .dll mods, trainers or loaders you have installed.

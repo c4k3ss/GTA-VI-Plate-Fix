@@ -1,0 +1,3 @@
+# Same compiler as the radio and RPC mods.
+[toolchain]
+channel = "1.100.1"

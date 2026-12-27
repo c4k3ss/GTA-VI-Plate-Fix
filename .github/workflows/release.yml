@@ -1,0 +1,130 @@
+name: Release
+
+# Push a tag like v0.2.0 and this builds the mod and attaches it to a GitHub release of that tag:
+# - vi_platefix.zip (vi_platefix.asi with the license files) and vi_platefix.asi on its own: the mod;
+# - vi_platefix-symbols.zip (vi_platefix.pdb with the license files): its symbols, for crash reports;
+# - SHA256SUMS.txt.
+# A tag with '-' (v0.2.0-rc.1) is published as a pre-release and never as "latest".
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag and the version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME.TrimStart("v")
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $ver) { Write-Error "tag $tag but Cargo.toml says $ver"; exit 1 }
+
+      # the compiler pinned in rust-toolchain.toml: releases are built with the one they were tested with
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+
+      - name: Check the toolchain matches rust-toolchain.toml
+        shell: pwsh
+        run: |
+          $pinned = (Select-String -Path rust-toolchain.toml -Pattern '^channel = "(.+)"').Matches[0].Groups[1].Value
+          if ($pinned -ne "1.100.1") { Write-Error "rust-toolchain.toml pins $pinned; update the workflow too"; exit 1 }
+          rustc --version
+
+      - name: Build and test
+        run: |
+          cargo build --release --locked
+          cargo test --release --locked
+
+      # a mod that does not load does nothing for anyone: never publish one
+      - name: Check the DLL loads
+        shell: pwsh
+        run: |
+          Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] public static extern System.IntPtr LoadLibraryW(string path);'
+          $p = (Resolve-Path target/release/vi_platefix.dll).Path
+          if ([W.K]::LoadLibraryW($p) -eq [System.IntPtr]::Zero) {
+            Write-Error "vi_platefix.dll does not load (error $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error()))"; exit 1
+          }
+          "vi_platefix.dll loads"
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/vi_platefix.dll dist/vi_platefix.asi
+          Copy-Item target/release/vi_platefix.pdb dist/
+          $legal = @("LICENSE", "THIRD-PARTY-NOTICES.txt")
+          Compress-Archive -Path (@("dist/vi_platefix.asi") + $legal) -DestinationPath vi_platefix.zip
+          Compress-Archive -Path (@("dist/vi_platefix.pdb") + $legal) -DestinationPath vi_platefix-symbols.zip
+          $lines = foreach ($f in @("vi_platefix.zip", "dist/vi_platefix.asi", "vi_platefix-symbols.zip")) {
+            "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $(Split-Path $f -Leaf)"
+          }
+          $lines | Out-File -Encoding ascii SHA256SUMS.txt
+
+      - name: Select release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $path = ".github/release-notes/$env:GITHUB_REF_NAME.md"
+          if (-not (Test-Path -LiteralPath $path)) { Write-Error "no release notes at $path"; exit 1 }
+          "path=$path" >> $env:GITHUB_OUTPUT
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: GTA VI Plate Fix ${{ github.ref_name }}
+          body_path: ${{ steps.notes.outputs.path }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ contains(github.ref_name, '-') && 'false' || 'true' }}
+          files: |
+            vi_platefix.zip
+            dist/vi_platefix.asi
+            vi_platefix-symbols.zip
+            SHA256SUMS.txt
+
+      # Post the release in Discord: a stable one with the stable webhook, a pre-release (a tag with '-') with the beta
+      # one. The webhook URLs are repo secrets and the role ids repo variables; without a secret this skips, and a
+      # Discord problem never fails the release (it is already published above).
+      - name: Announce on Discord
+        continue-on-error: true
+        timeout-minutes: 1
+        shell: pwsh
+        env:
+          STABLE_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          BETA_WEBHOOK: ${{ secrets.DISCORD_BETA_WEBHOOK }}
+          STABLE_ROLE: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
+          BETA_ROLE: ${{ vars.DISCORD_TESTER_ROLE_ID }}
+          NOTES: ${{ steps.notes.outputs.path }}
+          TITLE: GTA VI Plate Fix
+          COLOR: "15548997"
+        run: |
+          $rc = $env:GITHUB_REF_NAME.Contains("-")
+          $hook = if ($rc) { $env:BETA_WEBHOOK } else { $env:STABLE_WEBHOOK }
+          $role = if ($rc) { $env:BETA_ROLE } else { $env:STABLE_ROLE }
+          if (-not $hook) { "no Discord webhook secret for this kind of release, skipping"; exit 0 }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$env:GITHUB_REF_NAME"
+          $notes = if ($env:NOTES -and (Test-Path -LiteralPath $env:NOTES)) {
+            (Get-Content -Raw -Encoding UTF8 -LiteralPath $env:NOTES).Trim()
+          } else { "See the release page for what changed." }
+          # an embed's text holds 4,096 characters: cut long notes at a line break and link the rest
+          if ($notes.Length -gt 3800) {
+            $cut = $notes.LastIndexOf("`n", 3800)
+            if ($cut -lt 2000) { $cut = 3800 }
+            $notes = $notes.Substring(0, $cut).TrimEnd() + "`n`n**[Full notes on GitHub]($url)**"
+          }
+          $title = "$env:TITLE $env:GITHUB_REF_NAME" + $(if ($rc) { " (pre-release)" } else { "" })
+          $msg = @{ embeds = @(@{ title = $title; url = $url; description = $notes; color = [int]$env:COLOR })
+                    allowed_mentions = @{ parse = @() } }
+          if ($role) { $msg.content = "<@&$role>"; $msg.allowed_mentions = @{ roles = @($role) } }
+          $json = $msg | ConvertTo-Json -Depth 6
+          $sent = Invoke-RestMethod -Method Post -Uri "${hook}?wait=true" -ContentType "application/json; charset=utf-8" `
+            -Body ([Text.Encoding]::UTF8.GetBytes($json))
+          "posted message $($sent.id) in channel $($sent.channel_id)"

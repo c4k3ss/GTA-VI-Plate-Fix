@@ -1,0 +1,22 @@
+[package]
+name = "vi_platefix"
+version = "0.2.0-rc.1"
+edition = "2021"
+description = "Fixes the \"BOB RU\" licence plate on stored cars in GTA VI (Xbox build 1.0.2.1 on a PC runtime), as an .asi mod"
+license-file = "LICENSE"
+repository = "https://github.com/c4k3ss/GTA-VI-Plate-Fix"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation", "Win32_Security", "Win32_System_Diagnostics_Debug", "Win32_System_LibraryLoader", "Win32_System_Memory",
+  "Win32_System_ProcessStatus", "Win32_System_SystemServices", "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = 2
+debug = 1
+panic = "unwind" # a panic ends only its own thread, not the game
