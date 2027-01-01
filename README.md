@@ -19,9 +19,6 @@
 
 <p align="center"><img src="https://raw.githubusercontent.com/c4k3ss/GTA-VI-Plate-Fix/main/banner.png" alt="A car with a real Leonida licence plate"></p>
 
-> **Pre-release.** It has been tested on two runtimes so far (see [Tested Layers](#tested-layers)). Back up your save
-> before you install it, and tell us how it runs on yours.
-
 ## What It Fixes
 
 In GTA VI, cars you own can end up with the licence plate **BOB RU**, and keep it for good. It isn't a real plate: it's
@@ -116,6 +113,7 @@ What the log lines mean:
 | Runtime | Loaded by | Mod version | Result | Reported by |
 | --- | --- | --- | --- | --- |
 | VODKA 0.9.1 | its `mods` folder | v0.2.0-rc.1 | Works | [@c4k3ss](https://github.com/c4k3ss) |
+| VODKA continued 1.1.4 (Native renderer) | its `mods` folder | v0.2.0-rc.1 | Works | [@c4k3ss](https://github.com/c4k3ss) |
 | VODKA continued 1.1.3 | its `mods` folder | v0.2.0-rc.1 | Works | [@c4k3ss](https://github.com/c4k3ss) |
 
 Tried it on another runtime? [Tell us how it went](../../issues/new?template=layer_report.yml), working or not.

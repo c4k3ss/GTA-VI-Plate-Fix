@@ -1,6 +1,6 @@
 [package]
 name = "vi_platefix"
-version = "0.2.0-rc.1"
+version = "0.2.0"
 edition = "2021"
 description = "Fixes the \"BOB RU\" licence plate on stored cars in GTA VI (Xbox build 1.0.2.1 on a PC runtime), as an .asi mod"
 license-file = "LICENSE"
